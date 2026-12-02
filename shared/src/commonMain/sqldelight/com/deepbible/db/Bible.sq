@@ -1,0 +1,149 @@
+-- Same layout is produced by tools/build_core_db.py for the bundled core.db.
+-- Two database files use this schema:
+--   core.db : shipped with the app (KJV + Strong's tags + Greek/Hebrew lexicon), replaced on app update
+--   user.db : translations the user installs + settings, never overwritten
+
+CREATE TABLE translation (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  short_name TEXT NOT NULL,
+  language TEXT NOT NULL,
+  direction TEXT NOT NULL DEFAULT 'ltr',
+  has_strongs INTEGER NOT NULL DEFAULT 0,
+  license TEXT
+);
+
+CREATE TABLE book (
+  translation_id TEXT NOT NULL,
+  book_id TEXT NOT NULL,
+  ord INTEGER NOT NULL,
+  name TEXT NOT NULL,
+  chapters INTEGER NOT NULL,
+  PRIMARY KEY (translation_id, book_id)
+);
+
+CREATE TABLE verse (
+  translation_id TEXT NOT NULL,
+  book_id TEXT NOT NULL,
+  chapter INTEGER NOT NULL,
+  verse INTEGER NOT NULL,
+  text TEXT NOT NULL,
+  tagged TEXT,
+  PRIMARY KEY (translation_id, book_id, chapter, verse)
+);
+
+CREATE TABLE lexicon (
+  strong TEXT NOT NULL PRIMARY KEY,
+  lemma TEXT NOT NULL,
+  translit TEXT,
+  pronunciation TEXT,
+  derivation TEXT,
+  definition TEXT,
+  kjv_usage TEXT
+);
+
+CREATE TABLE setting (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+-- Bookmarks and highlights belong to a reference, so they show in every translation.
+CREATE TABLE mark (
+  book_id TEXT NOT NULL,
+  chapter INTEGER NOT NULL,
+  verse INTEGER NOT NULL,
+  highlight INTEGER,
+  bookmarked INTEGER NOT NULL DEFAULT 0,
+  created INTEGER NOT NULL,
+  PRIMARY KEY (book_id, chapter, verse)
+);
+
+-- translations --------------------------------------------------------------
+allTranslations:
+SELECT * FROM translation ORDER BY short_name;
+
+insertTranslation:
+INSERT OR REPLACE INTO translation VALUES ?;
+
+deleteTranslation:
+DELETE FROM translation WHERE id = ?;
+
+deleteBooks:
+DELETE FROM book WHERE translation_id = ?;
+
+deleteVerses:
+DELETE FROM verse WHERE translation_id = ?;
+
+-- books ---------------------------------------------------------------------
+booksFor:
+SELECT * FROM book WHERE translation_id = ? ORDER BY ord;
+
+insertBook:
+INSERT OR REPLACE INTO book VALUES ?;
+
+-- verses --------------------------------------------------------------------
+chapter:
+SELECT verse, text, tagged FROM verse
+WHERE translation_id = ? AND book_id = ? AND chapter = ?
+ORDER BY verse;
+
+oneVerse:
+SELECT verse, text, tagged FROM verse
+WHERE translation_id = ? AND book_id = ? AND chapter = ? AND verse = ?;
+
+insertVerse:
+INSERT OR REPLACE INTO verse VALUES ?;
+
+-- Strong's occurrences. Tags look like {word|H430} or {word|H853+H776};
+-- the caller passes the delimited patterns so H430 never matches H4300.
+occurrences:
+SELECT v.book_id, b.name, v.chapter, v.verse, v.text
+FROM verse v JOIN book b ON b.translation_id = v.translation_id AND b.book_id = v.book_id
+WHERE v.translation_id = :translation
+  AND (v.tagged LIKE :p1 OR v.tagged LIKE :p2 OR v.tagged LIKE :p3 OR v.tagged LIKE :p4)
+ORDER BY b.ord, v.chapter, v.verse
+LIMIT :limit;
+
+countOccurrences:
+SELECT COUNT(*) FROM verse
+WHERE translation_id = :translation
+  AND (tagged LIKE :p1 OR tagged LIKE :p2 OR tagged LIKE :p3 OR tagged LIKE :p4);
+
+-- lexicon -------------------------------------------------------------------
+lexiconEntries:
+SELECT * FROM lexicon WHERE strong IN ?;
+
+-- settings ------------------------------------------------------------------
+getSetting:
+SELECT value FROM setting WHERE key = ?;
+
+putSetting:
+INSERT OR REPLACE INTO setting VALUES (?, ?);
+
+-- search --------------------------------------------------------------------
+search:
+SELECT v.book_id, b.name, v.chapter, v.verse, v.text
+FROM verse v JOIN book b ON b.translation_id = v.translation_id AND b.book_id = v.book_id
+WHERE v.translation_id = :translation AND v.text LIKE :pattern
+ORDER BY b.ord, v.chapter, v.verse
+LIMIT :limit;
+
+countSearch:
+SELECT COUNT(*) FROM verse
+WHERE translation_id = :translation AND text LIKE :pattern;
+
+-- bookmarks + highlights ----------------------------------------------------
+marksForChapter:
+SELECT * FROM mark WHERE book_id = ? AND chapter = ?;
+
+markFor:
+SELECT * FROM mark WHERE book_id = ? AND chapter = ? AND verse = ?;
+
+upsertMark:
+INSERT OR REPLACE INTO mark VALUES ?;
+
+deleteMark:
+DELETE FROM mark WHERE book_id = ? AND chapter = ? AND verse = ?;
+
+allMarks:
+SELECT * FROM mark ORDER BY created DESC;
