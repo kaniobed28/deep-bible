@@ -21,6 +21,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,8 +71,10 @@ fun SettingsScreen(state: AppState) {
 
             Section("About")
             Link("About & credits", "Sources and licenses") { state.navigate(Screen.About) }
+            val uri = LocalUriHandler.current
+            Link("Privacy policy", "No account, no ads, no tracking") { uri.openUri(PRIVACY_URL) }
             Text(
-                "Deep Bible 1.1",
+                "Deep Bible 1.1 (3)",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(20.dp),
@@ -102,3 +105,5 @@ private fun Link(title: String, subtitle: String, onClick: () -> Unit) {
     )
     HorizontalDivider(Modifier.padding(horizontal = 16.dp))
 }
+
+const val PRIVACY_URL = "https://kaniobed28.github.io/deep-bible/privacy.html"

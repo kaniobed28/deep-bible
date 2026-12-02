@@ -32,6 +32,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -212,6 +214,10 @@ fun AboutScreen(state: AppState) {
                 "Provided free by the Free Use Bible API (bible.helloao.org). Each version keeps its own " +
                     "license, shown in the download list. Some may be used for non-commercial purposes only.",
             )
+            val uri = LocalUriHandler.current
+            TextButton(onClick = { uri.openUri(PRIVACY_URL) }, modifier = Modifier.padding(top = 12.dp)) {
+                Text("Privacy policy")
+            }
             Credit(
                 "Original words in other versions",
                 "Other versions show the Greek and Hebrew matched through the KJV's Strong's tagging, " +

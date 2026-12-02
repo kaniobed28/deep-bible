@@ -28,11 +28,15 @@ d.text((458, 265), "Tap any word to see the", font=sub, fill=icons.GOLD)
 d.text((458, 305), "original Greek & Hebrew", font=sub, fill=icons.GOLD)
 fg.save(OUT / "feature-graphic.png")
 
-# Screenshots: 1080x2200 renders -> 1080x2160 (Play max aspect 2:1)
+# Screenshots: Play wants exactly 9:16 -> scale the 1080x2200 renders into 1080x1920,
+# padding the sides with the screen's own background colour.
 shots = ROOT / "shared" / "build" / "screens"
 order = ["0-home", "2-word-sheet", "3-verse-words", "1-reader-kjv", "7-catalog", "0-home-dark", "10-search"]
 for i, name in enumerate(order, 1):
     im = Image.open(shots / f"{name}.png").convert("RGB")
     w, h = im.size
-    im.crop((0, (h - 2160) // 2, w, (h - 2160) // 2 + 2160)).save(OUT / "screenshots" / f"{i:02d}-{name}.png")
+    nh = 1920; nw = round(w * nh / h)
+    canvas = Image.new("RGB", (1080, 1920), im.getpixel((5, h // 2)))
+    canvas.paste(im.resize((nw, nh), Image.LANCZOS), ((1080 - nw) // 2, 0))
+    canvas.save(OUT / "screenshots" / f"{i:02d}-{name}.png")
 print("store assets written")
