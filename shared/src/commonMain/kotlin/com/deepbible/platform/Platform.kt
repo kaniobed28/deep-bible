@@ -24,3 +24,10 @@ expect fun createHttpClient(): HttpClient
 /** System back button (Android). No-op on other platforms. */
 @Composable
 expect fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit)
+
+/** Opens the system share sheet (Android/iOS); copies to the clipboard on desktop. */
+expect fun shareText(text: String)
+
+/** Makes status/navigation bar icons readable on the app's (possibly non-system) theme. */
+@Composable
+expect fun SystemBarsAppearance(darkTheme: Boolean)

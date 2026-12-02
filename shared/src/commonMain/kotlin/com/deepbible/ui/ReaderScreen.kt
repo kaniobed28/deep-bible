@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -14,10 +17,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.DropdownMenu
@@ -73,10 +74,11 @@ fun ReaderScreen(state: AppState) {
     }
 
     Scaffold(
+        contentWindowInsets = WindowInsets.statusBars,
         topBar = {
             TopAppBar(
                 title = {
-                    TextButton(onClick = { state.screen = Screen.Books }) {
+                    TextButton(onClick = { state.navigate(Screen.Books) }) {
                         Text(
                             "${book.name} ${state.chapter}",
                             style = MaterialTheme.typography.titleLarge,
@@ -87,21 +89,22 @@ fun ReaderScreen(state: AppState) {
                 },
                 actions = {
                     TextButton(
-                        onClick = { state.screen = Screen.Translations },
+                        onClick = { state.navigate(Screen.Translations) },
                         modifier = Modifier.padding(end = 4.dp),
                     ) {
                         Text(translation.shortName, fontWeight = FontWeight.Bold)
                         Icon(Icons.Default.ArrowDropDown, null)
-                    }
-                    IconButton(onClick = { state.screen = Screen.Search }) {
-                        Icon(Icons.Default.Search, "Search")
                     }
                     MoreMenu(state)
                 },
             )
         },
         bottomBar = {
-            BottomAppBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            BottomAppBar(
+                containerColor = MaterialTheme.colorScheme.background,
+                windowInsets = WindowInsets(0, 0, 0, 0),
+                modifier = Modifier.height(52.dp),
+            ) {
                 IconButton(onClick = state::prevChapter, enabled = state.hasPrev) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous chapter")
                 }
@@ -164,20 +167,18 @@ private fun MoreMenu(state: AppState) {
     Box {
         IconButton(onClick = { open = true }) { Icon(Icons.Default.MoreVert, "More") }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(
-                text = { Text("Bookmarks & highlights") },
-                leadingIcon = { Icon(Icons.Default.Star, null) },
-                onClick = { open = false; state.screen = Screen.Bookmarks },
-            )
-            HorizontalDivider()
             DropdownMenuItem(text = { Text("Larger text") }, onClick = { state.changeFont(+2) })
             DropdownMenuItem(text = { Text("Smaller text") }, onClick = { state.changeFont(-2) })
             DropdownMenuItem(text = { Text("Text size: ${state.fontSize}") }, onClick = {}, enabled = false)
             HorizontalDivider()
             DropdownMenuItem(
-                text = { Text("About & credits") },
-                leadingIcon = { Icon(Icons.Default.Info, null) },
-                onClick = { open = false; state.screen = Screen.About },
+                text = { Text("Bible versions") },
+                onClick = { open = false; state.navigate(Screen.Translations) },
+            )
+            DropdownMenuItem(
+                text = { Text("Settings") },
+                leadingIcon = { Icon(Icons.Default.Settings, null) },
+                onClick = { open = false; state.navigate(Screen.Settings) },
             )
         }
     }

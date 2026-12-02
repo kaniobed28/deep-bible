@@ -42,6 +42,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.deepbible.data.LexEntry
+import com.deepbible.data.Mark
+import com.deepbible.platform.shareText
 import com.deepbible.data.Occurrence
 import com.deepbible.data.Token
 import com.deepbible.data.Verse
@@ -196,19 +198,24 @@ private fun VerseWordsContent(state: AppState, sheet: Sheet.VerseWords) {
 
 @Composable
 private fun VerseActions(state: AppState, sheet: Sheet.VerseWords) {
-    // Actions apply to the chapter on screen; the sheet is always opened from it.
-    val mark = state.markOf(sheet.verse)
+    val mark by produceState<Mark?>(null, sheet, state.marksVersion) {
+        value = state.repo.marks(sheet.bookId, sheet.chapter)[sheet.verse]
+    }
+    val text by produceState<String?>(null, sheet, state.translation) {
+        value = state.translation?.let { state.repo.verseText(it.id, sheet.bookId, sheet.chapter, sheet.verse) }
+    }
+    val shareable = text?.let { "$it\n— ${sheet.bookName} ${sheet.chapter}:${sheet.verse} (${state.translation?.shortName})" }
     @Suppress("DEPRECATION")
     val clipboard = LocalClipboardManager.current
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(top = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         FilterChip(
             selected = mark?.bookmarked == true,
-            onClick = { state.toggleBookmark(sheet.verse) },
-            label = { Text(if (mark?.bookmarked == true) "★ Saved" else "☆ Bookmark") },
+            onClick = { state.toggleBookmark(sheet.bookId, sheet.chapter, sheet.verse) },
+            label = { Text(if (mark?.bookmarked == true) "★ Saved" else "☆ Save") },
         )
         HIGHLIGHT_COLORS.forEachIndexed { i, c ->
             val selected = mark?.highlight == i
@@ -220,19 +227,19 @@ private fun VerseActions(state: AppState, sheet: Sheet.VerseWords) {
                         if (selected) Modifier.border(3.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
                         else Modifier
                     )
-                    .clickable { state.setHighlight(sheet.verse, if (selected) null else i) }
+                    .clickable {
+                        state.setHighlight(sheet.bookId, sheet.chapter, sheet.verse, if (selected) null else i)
+                    }
             )
         }
-        Spacer(Modifier.weight(1f))
-        TextButton(onClick = {
-            val v = state.verses.firstOrNull { it.number == sheet.verse }
-            if (v != null) {
-                clipboard.setText(
-                    AnnotatedString("${v.text}\n— ${sheet.bookName} ${sheet.chapter}:${sheet.verse} (${state.translation?.shortName})")
-                )
-                state.message = "Verse copied"
-            }
+    }
+    Row(Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
+        TextButton(onClick = { state.goToRef(sheet.bookId, sheet.chapter, sheet.verse) }) { Text("Open") }
+        TextButton(enabled = shareable != null, onClick = {
+            clipboard.setText(AnnotatedString(shareable!!))
+            state.message = "Verse copied"
         }) { Text("Copy") }
+        TextButton(enabled = shareable != null, onClick = { shareText(shareable!!) }) { Text("Share") }
     }
 }
 

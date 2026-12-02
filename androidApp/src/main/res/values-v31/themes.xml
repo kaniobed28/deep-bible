@@ -1,0 +1,11 @@
+<resources>
+    <!-- Android 12+ system splash screen: app icon on the brand colour -->
+    <style name="Theme.DeepBible" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowSplashScreenBackground">@color/app_brand</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">@color/app_brand</item>
+    </style>
+</resources>

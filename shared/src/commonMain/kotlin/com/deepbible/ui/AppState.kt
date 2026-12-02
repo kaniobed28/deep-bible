@@ -1,6 +1,7 @@
 package com.deepbible.ui
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -18,6 +19,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 sealed interface Screen {
+    data object Home : Screen
+    data object Settings : Screen
     data object Reader : Screen
     data object Books : Screen
     data object Translations : Screen
@@ -26,6 +29,12 @@ sealed interface Screen {
     data object Bookmarks : Screen
     data object About : Screen
 }
+
+/** Screens reachable from the bottom tab bar. */
+val TABS = listOf(Screen.Home, Screen.Reader, Screen.Search, Screen.Bookmarks, Screen.Settings)
+val Screen.isTab get() = this in TABS
+
+enum class ThemeMode { System, Light, Dark }
 
 /** What the bottom sheet is showing. */
 sealed interface Sheet {
@@ -38,7 +47,39 @@ sealed interface Sheet {
 }
 
 class AppState(val repo: BibleRepository, private val scope: CoroutineScope) {
-    var screen by mutableStateOf<Screen>(Screen.Reader)
+    private val stack = mutableStateListOf<Screen>(Screen.Home)
+    val screen: Screen get() = stack.last()
+    val canGoBack: Boolean get() = stack.size > 1
+
+    /** Tabs reset the stack to Home + tab; other screens are pushed on top. */
+    fun navigate(s: Screen) {
+        if (s.isTab) {
+            stack.clear()
+            stack.add(Screen.Home)
+            if (s != Screen.Home) stack.add(s)
+        } else if (stack.last() != s) {
+            stack.add(s)
+        }
+    }
+
+    fun back() {
+        if (stack.size > 1) stack.removeAt(stack.lastIndex)
+    }
+
+    var theme by mutableStateOf(
+        ThemeMode.entries.firstOrNull { it.name == repo.setting("theme") } ?: ThemeMode.System
+    )
+        private set
+
+    fun changeTheme(mode: ThemeMode) {
+        theme = mode
+        repo.putSetting("theme", mode.name)
+    }
+
+    /** Bumped when any bookmark/highlight changes, so other screens reload. */
+    var marksVersion by mutableStateOf(0)
+        private set
+
     var sheet by mutableStateOf<Sheet?>(null)
 
     var translations by mutableStateOf<List<TranslationInfo>>(emptyList())
@@ -125,7 +166,7 @@ class AppState(val repo: BibleRepository, private val scope: CoroutineScope) {
             return@launch
         }
         sheet = null
-        screen = Screen.Reader
+        navigate(Screen.Reader)
         open(b, ch.coerceIn(1, b.chapters), verse)
     }
 
@@ -169,30 +210,40 @@ class AppState(val repo: BibleRepository, private val scope: CoroutineScope) {
 
     private val markLock = Mutex()
 
-    private fun updateMark(verse: Int, change: (Mark) -> Mark) = scope.launch {
+    private fun updateMark(bookId: String, ch: Int, verse: Int, change: (Mark) -> Mark) = scope.launch {
         // Serialized so quick taps (bookmark + colour) never overwrite each other.
         markLock.withLock {
-            val b = book ?: return@withLock
-            val old = marks[verse] ?: Mark(b.id, chapter, verse, null, false)
+            val old = repo.marks(bookId, ch)[verse] ?: Mark(bookId, ch, verse, null, false)
             repo.saveMark(change(old))
-            marks = repo.marks(b.id, chapter)
+            val b = book
+            if (b != null) marks = repo.marks(b.id, chapter)
+            marksVersion++
         }
     }
 
-    fun toggleBookmark(verse: Int) = updateMark(verse) { it.copy(bookmarked = !it.bookmarked) }
-    fun setHighlight(verse: Int, color: Int?) = updateMark(verse) { it.copy(highlight = color) }
+    fun toggleBookmark(bookId: String, ch: Int, verse: Int) =
+        updateMark(bookId, ch, verse) { it.copy(bookmarked = !it.bookmarked) }
+
+    fun setHighlight(bookId: String, ch: Int, verse: Int, color: Int?) =
+        updateMark(bookId, ch, verse) { it.copy(highlight = color) }
+
+    /** Current-chapter shortcuts. */
+    fun toggleBookmark(verse: Int) = book?.let { toggleBookmark(it.id, chapter, verse) }
+    fun setHighlight(verse: Int, color: Int?) = book?.let { setHighlight(it.id, chapter, verse, color) }
 
     /** Open a bookmark or search result in the current translation. */
     fun openRef(bookId: String, ch: Int, verse: Int) = goToRef(bookId, ch, verse)
 
-    fun changeFont(delta: Int) {
-        fontSize = (fontSize + delta).coerceIn(12, 34)
+    fun changeFont(delta: Int) = setFont(fontSize + delta)
+
+    fun setFont(size: Int) {
+        fontSize = size.coerceIn(12, 34)
         repo.putSetting("font_size", fontSize.toString())
     }
 
     fun choose(t: TranslationInfo) = scope.launch {
         selectTranslation(t)
-        screen = Screen.Reader
+        navigate(Screen.Reader)
     }
 
     fun delete(t: TranslationInfo) = scope.launch {

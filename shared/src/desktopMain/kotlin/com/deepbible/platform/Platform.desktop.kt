@@ -30,3 +30,11 @@ actual fun createHttpClient(): HttpClient = HttpClient(OkHttp)
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
+
+actual fun shareText(text: String) {
+    java.awt.Toolkit.getDefaultToolkit().systemClipboard
+        .setContents(java.awt.datatransfer.StringSelection(text), null)
+}
+
+@Composable
+actual fun SystemBarsAppearance(darkTheme: Boolean) {}

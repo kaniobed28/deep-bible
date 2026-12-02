@@ -32,6 +32,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -56,16 +59,18 @@ private val NEW_TESTAMENT = setOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BackScaffold(title: String, onBack: () -> Unit, content: @Composable (Modifier) -> Unit) {
+internal fun BackScaffold(title: String, onBack: (() -> Unit)?, content: @Composable (Modifier) -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(title) },
                 navigationIcon = {
-                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
+                    if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") }
                 },
             )
         },
+        // Tab screens sit above the app's bottom bar, which already handles the navigation-bar inset.
+        contentWindowInsets = if (onBack == null) WindowInsets.statusBars else ScaffoldDefaults.contentWindowInsets,
     ) { padding -> content(Modifier.padding(padding).fillMaxSize()) }
 }
 
@@ -80,7 +85,7 @@ fun BooksScreen(state: AppState) {
         val i = state.books.indexOfFirst { it.id == state.book?.id }
         if (i > 2) listState.scrollToItem(i - 1)
     }
-    BackScaffold("Books", onBack = { state.screen = Screen.Reader }) { modifier ->
+    BackScaffold("Books", onBack = { state.back() }) { modifier ->
         LazyColumn(modifier, state = listState) {
             var lastSection: String? = null
             for (b in state.books) {
@@ -109,7 +114,7 @@ fun BooksScreen(state: AppState) {
                         onToggle = { expanded = if (expanded == b.id) null else b.id },
                         onChapter = { ch ->
                             state.go(b, ch)
-                            state.screen = Screen.Reader
+                            state.navigate(Screen.Reader)
                         },
                     )
                 }
@@ -167,7 +172,7 @@ private fun BookRow(
 @Composable
 fun TranslationsScreen(state: AppState) {
     var confirmDelete by remember { mutableStateOf<TranslationInfo?>(null) }
-    BackScaffold("Bible versions", onBack = { state.screen = Screen.Reader }) { modifier ->
+    BackScaffold("Bible versions", onBack = { state.back() }) { modifier ->
         Column(modifier) {
             LazyColumn(Modifier.weight(1f)) {
                 items(state.translations, key = { it.id }) { t ->
@@ -195,7 +200,7 @@ fun TranslationsScreen(state: AppState) {
                 }
             }
             Button(
-                onClick = { state.screen = Screen.Catalog },
+                onClick = { state.navigate(Screen.Catalog) },
                 modifier = Modifier.fillMaxWidth().padding(16.dp),
             ) {
                 Icon(Icons.Default.Add, null)
@@ -222,7 +227,7 @@ fun CatalogScreen(state: AppState) {
     var query by remember { mutableStateOf("") }
     val installedIds = state.translations.map { it.id }.toSet()
 
-    BackScaffold("Get more versions", onBack = { state.screen = Screen.Translations }) { modifier ->
+    BackScaffold("Get more versions", onBack = { state.back() }) { modifier ->
         Column(modifier) {
             OutlinedTextField(
                 value = query,

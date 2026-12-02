@@ -57,7 +57,7 @@ fun highlightColor(index: Int): Color = HIGHLIGHT_COLORS.getOrElse(index) { HIGH
 @Composable
 fun SearchScreen(state: AppState) {
     val t = state.translation ?: return
-    BackScaffold("Search ${t.shortName}", onBack = { state.screen = Screen.Reader }) { modifier ->
+    BackScaffold("Search ${t.shortName}", onBack = null) { modifier ->
         Column(modifier) {
             OutlinedTextField(
                 value = state.searchQuery,
@@ -136,7 +136,8 @@ private data class MarkRow(val mark: Mark, val title: String, val text: String)
 @Composable
 fun BookmarksScreen(state: AppState) {
     val tId = state.translation?.id ?: return
-    val rows by produceState<List<MarkRow>?>(null, tId, state.marks) {
+    val rows by produceState<List<MarkRow>?>(null, tId, state.marksVersion) {
+        state.marksVersion // reload when marks change
         value = state.repo.allMarks().map { m ->
             MarkRow(
                 m,
@@ -145,7 +146,7 @@ fun BookmarksScreen(state: AppState) {
             )
         }
     }
-    BackScaffold("Bookmarks & highlights", onBack = { state.screen = Screen.Reader }) { modifier ->
+    BackScaffold("Saved verses", onBack = null) { modifier ->
         val list = rows
         when {
             list == null -> Box(modifier, Alignment.Center) { CircularProgressIndicator() }
@@ -192,7 +193,7 @@ fun BookmarksScreen(state: AppState) {
 
 @Composable
 fun AboutScreen(state: AppState) {
-    BackScaffold("About & credits", onBack = { state.screen = Screen.Reader }) { modifier ->
+    BackScaffold("About & credits", onBack = { state.back() }) { modifier ->
         Column(modifier.verticalScroll(rememberScrollState()).padding(20.dp)) {
             Text("Deep Bible", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
             Text("Read the Bible and see the Greek and Hebrew behind every word.")

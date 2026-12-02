@@ -52,3 +52,13 @@ actual fun createHttpClient(): HttpClient = HttpClient(Darwin)
 
 @Composable
 actual fun PlatformBackHandler(enabled: Boolean, onBack: () -> Unit) {}
+
+actual fun shareText(text: String) {
+    val root = platform.UIKit.UIApplication.sharedApplication.keyWindow?.rootViewController ?: return
+    val vc = platform.UIKit.UIActivityViewController(activityItems = listOf(text), applicationActivities = null)
+    vc.popoverPresentationController?.sourceView = root.view // required on iPad
+    root.presentViewController(vc, animated = true, completion = null)
+}
+
+@Composable
+actual fun SystemBarsAppearance(darkTheme: Boolean) {}

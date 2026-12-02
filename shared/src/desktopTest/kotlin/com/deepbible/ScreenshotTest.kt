@@ -29,16 +29,32 @@ class ScreenshotTest {
     }
 
     @Test
-    fun screens() {
+    fun screens() = render(dark = false, prefix = "")
+
+    @Test
+    fun darkHome() {
         var state: AppState? = null
         val scene = ImageComposeScene(width = 1080, height = 2200, density = Density(2.75f)) {
-            AppRoot(dark = false) { state = it }
+            AppRoot(forceDark = true) { state = it }
+        }
+        val deadline = System.currentTimeMillis() + 30_000
+        while (state == null && System.currentTimeMillis() < deadline) scene.settle(200)
+        scene.shot("0-home-dark")
+        scene.close()
+    }
+
+    private fun render(dark: Boolean, prefix: String) {
+        var state: AppState? = null
+        val scene = ImageComposeScene(width = 1080, height = 2200, density = Density(2.75f)) {
+            AppRoot(forceDark = dark) { state = it }
         }
         val deadline = System.currentTimeMillis() + 30_000
         while (state == null && System.currentTimeMillis() < deadline) scene.settle(200)
         val s = state!!
 
+        scene.shot("0-home")
         runBlocking { s.open(s.books.first { it.id == "JHN" }, 3) }
+        s.navigate(Screen.Reader)
         scene.shot("1-reader-kjv")
 
         s.sheet = Sheet.Word("loved", listOf("G25"))
@@ -51,17 +67,17 @@ class ScreenshotTest {
         scene.shot("4-occurrences")
 
         s.sheet = null
-        s.screen = Screen.Books
+        s.navigate(Screen.Books)
         scene.shot("5-books")
 
-        s.screen = Screen.Translations
+        s.navigate(Screen.Translations)
         scene.shot("6-translations")
 
-        s.screen = Screen.Catalog
+        s.navigate(Screen.Catalog)
         scene.settle(4000)
         scene.shot("7-catalog")
 
-        s.screen = Screen.Reader
+        s.navigate(Screen.Reader)
         s.toggleBookmark(16); s.setHighlight(16, 0); s.setHighlight(17, 1)
         scene.settle(800)
         s.sheet = Sheet.VerseWords("JHN", "John", 3, 16)
@@ -70,16 +86,18 @@ class ScreenshotTest {
         runBlocking { s.open(s.books.first { it.id == "JHN" }, 3, 16) }
         scene.shot("9-highlighted")
 
-        s.screen = Screen.Search
+        s.navigate(Screen.Search)
         s.searchQuery = "born again"
         s.search()
         scene.shot("10-search")
 
-        s.screen = Screen.Bookmarks
+        s.navigate(Screen.Bookmarks)
         scene.shot("11-bookmarks")
 
-        s.screen = Screen.About
-        scene.shot("12-about")
+        s.navigate(Screen.Settings)
+        scene.shot("12-settings")
+        s.navigate(Screen.Home)
+        scene.shot("13-home-with-saved")
         // leave no test marks behind
         s.toggleBookmark(16); s.setHighlight(16, null); s.setHighlight(17, null)
         scene.settle(800)
