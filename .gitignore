@@ -10,3 +10,5 @@ tools/.cache/
 iosApp/iosApp.xcodeproj/xcuserdata/
 iosApp/iosApp.xcworkspace/xcuserdata/
 build-cli/
+signing/
+keystore.properties
